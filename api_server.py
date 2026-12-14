@@ -1,14 +1,14 @@
 """Loopback-only, bounded in-memory API. Never logs request bodies or filenames."""
+
 from __future__ import annotations
 
 import base64
-import binascii
 import hmac
 import json
 import logging
 import os
+import re
 import secrets
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -16,13 +16,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from shared import BASE_DIR, RULESET_VERSION, load_policy
+from scan_payloads import InvalidPayload, parse_file, parse_paste
 from security_core import SecurityPipeline
+from shared import BASE_DIR, MAX_FILE_BYTES, RULESET_VERSION, load_policy
 
 MAX_BODY = 8 * 1024 * 1024
-MAX_FILE = 5 * 1024 * 1024
-MAX_TEXT = 100_000
-MAX_HTML = 500_000
 AUTH_PATH = BASE_DIR / "data" / "local_auth.json"
 logging.getLogger("uvicorn.access").disabled = True
 
@@ -55,6 +53,7 @@ def get_local_token() -> str:
 
 class BodyLimitMiddleware:
     """Read at most MAX_BODY bytes, including chunked requests with no length header."""
+
     def __init__(self, app: Any, limit: int = MAX_BODY):
         self.app, self.limit = app, limit
 
@@ -100,39 +99,75 @@ class BodyLimitMiddleware:
             body = b""
 
 
+PUBLIC_FIELDS = (
+    "scan_id",
+    "input_sha256",
+    "source_type",
+    "verdict",
+    "risk_score",
+    "findings",
+    "sanitized_text",
+    "can_sanitize",
+    "reason_codes",
+    "limitations",
+    "ruleset_version",
+    "policy_version",
+    "elapsed_ms",
+    "stages",
+    "hash_basis",
+    "coverage",
+)
+OUTPUT_FORMATS = {
+    "PNG": ("png", "image/png"),
+    "JPEG": ("jpg", "image/jpeg"),
+    "WEBP": ("webp", "image/webp"),
+    "PDF": ("pdf", "application/pdf"),
+    **dict.fromkeys(("TXT", "TEXT", "HTML", "HWP", "HWPX", "DOCX"), ("txt", "text/plain")),
+}
+
+
 def public_result(result: dict) -> dict:
-    """Only verified deliverable bytes become Base64; internal extraction is omitted."""
-    fields = ("scan_id", "input_sha256", "source_type", "verdict", "risk_score", "findings",
-              "sanitized_text", "can_sanitize", "reason_codes", "limitations", "ruleset_version",
-              "policy_version", "elapsed_ms", "stages", "hash_basis", "coverage")
-    response = {key: result[key] for key in fields if key in result}
-    if result.get("source_type") == "file" and (
-            result.get("verdict") not in {"ALLOW", "SANITIZE"} or result.get("can_sanitize") is not True):
+    """Expose only public fields and bounded, verified output bytes."""
+    response = {key: result[key] for key in PUBLIC_FIELDS if key in result}
+    verdict = result.get("verdict")
+    eligible = verdict in {"ALLOW", "SANITIZE"}
+    if result.get("source_type") == "file" and (not eligible or result.get("can_sanitize") is not True):
         response["sanitized_text"] = None
-    if result.get("verdict") in {"ALLOW", "SANITIZE"} and result.get("clean_bytes") is not None:
-        payload = result["clean_bytes"]
-        if len(payload) <= MAX_FILE and (result["verdict"] == "ALLOW" or result.get("can_sanitize")):
-            response["clean_file_base64"] = base64.b64encode(payload).decode("ascii")
-            kind = result.get("details", {}).get("detected_format", "")
-            mapping = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"),
-                       "PDF": ("pdf", "application/pdf"), "TXT": ("txt", "text/plain"), "TEXT": ("txt", "text/plain"),
-                       "HTML": ("txt", "text/plain"), "HWP": ("txt", "text/plain"), "HWPX": ("txt", "text/plain"),
-                       "DOCX": ("txt", "text/plain"), "WEBP": ("webp", "image/webp")}
-            extension, mime = mapping.get(str(kind).upper(), ("bin", "application/octet-stream"))
-            response.update(clean_filename="ai-shield-clean." + extension, clean_mime_type=mime)
+
+    payload = result.get("clean_bytes")
+    if not eligible or payload is None or len(payload) > MAX_FILE_BYTES:
+        return response
+    if verdict == "SANITIZE" and not result.get("can_sanitize"):
+        return response
+
+    kind = str(result.get("details", {}).get("detected_format", "")).upper()
+    extension, mime = OUTPUT_FORMATS.get(kind, ("bin", "application/octet-stream"))
+    response.update(
+        clean_file_base64=base64.b64encode(payload).decode("ascii"),
+        clean_filename=f"ai-shield-clean.{extension}",
+        clean_mime_type=mime,
+    )
     return response
 
 
 def create_app() -> FastAPI:
     application = FastAPI(title="AI Shield Local API", docs_url=None, redoc_url=None, openapi_url=None)
     policy = load_policy()
-    extension_origins = [x for x in policy.get("allowed_extension_origins", [])
-                         if isinstance(x, str) and __import__("re").fullmatch(r"chrome-extension://[a-p]{32}", x)]
+    extension_origins = [
+        x
+        for x in policy.get("allowed_extension_origins", [])
+        if isinstance(x, str) and re.fullmatch(r"chrome-extension://[a-p]{32}", x)
+    ]
     application.add_middleware(BodyLimitMiddleware)
-    application.add_middleware(CORSMiddleware,
-        allow_origins=["http://127.0.0.1:8000", "http://localhost:8000", "http://127.0.0.1:8501"] + extension_origins,
-        allow_methods=["POST", "GET", "OPTIONS"], allow_headers=["Authorization", "Content-Type"],
-        allow_credentials=False, max_age=600)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:8000", "http://localhost:8000", "http://127.0.0.1:8501"]
+        + extension_origins,
+        allow_methods=["POST", "GET", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+        allow_credentials=False,
+        max_age=600,
+    )
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
     application.state.token = get_local_token()
 
@@ -142,9 +177,14 @@ def create_app() -> FastAPI:
 
     @application.get("/demo", response_class=HTMLResponse)
     async def demo():
-        return HTMLResponse((BASE_DIR / "demo.html").read_text(encoding="utf-8"), headers={
-            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'",
-            "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+        return HTMLResponse(
+            (BASE_DIR / "demo.html").read_text(encoding="utf-8"),
+            headers={
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'",
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+        )
 
     async def scan(request: Request, file_scan: bool):
         authorization = request.headers.get("authorization", "")
@@ -161,39 +201,22 @@ def create_app() -> FastAPI:
             engine = SecurityPipeline()
             active_policy = load_policy()  # Client input cannot weaken the server policy.
             if file_scan:
-                if set(payload) - {"filename", "content_base64"}:
-                    return JSONResponse({"error": "unknown_fields"}, 422)
-                filename, encoded = payload.get("filename"), payload.get("content_base64")
-                if not isinstance(filename, str) or not 1 <= len(filename) <= 255 or "\x00" in filename:
-                    return JSONResponse({"error": "invalid_filename"}, 422)
-                if not isinstance(encoded, str):
-                    return JSONResponse({"error": "invalid_base64"}, 422)
-                if len(encoded) > 4 * ((MAX_FILE + 2) // 3):
-                    return JSONResponse({"error": "file_too_large"}, 413)
-                try:
-                    data = base64.b64decode(encoded, validate=True)
-                except (ValueError, binascii.Error):
-                    return JSONResponse({"error": "invalid_base64"}, 422)
-                if len(data) > MAX_FILE:
-                    return JSONResponse({"error": "file_too_large"}, 413)
-                if not data:
-                    return JSONResponse({"error": "empty_file"}, 422)
+                filename, data = parse_file(payload)
                 result = engine.scan_file(filename, data, active_policy, context={"visual_review": True})
                 data = b""
             else:
-                if set(payload) - {"text", "html"}:
-                    return JSONResponse({"error": "unknown_fields"}, 422)
-                text, html = payload.get("text"), payload.get("html")
-                if not isinstance(text, str) or (html is not None and not isinstance(html, str)):
-                    return JSONResponse({"error": "invalid_text"}, 422)
-                if len(text) > MAX_TEXT or (html is not None and len(html) > MAX_HTML):
-                    return JSONResponse({"error": "text_too_large"}, 413)
-                result = engine.scan_text(text, active_policy, context={"html": html} if html is not None else None)
-            return JSONResponse(public_result(result), headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+                text, html = parse_paste(payload)
+                context = {"html": html} if html is not None else None
+                result = engine.scan_text(text, active_policy, context=context)
+            return JSONResponse(
+                public_result(result),
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+        except InvalidPayload as exc:
+            return JSONResponse({"error": exc.code}, exc.status)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return JSONResponse({"error": "invalid_json"}, 422)
-        except Exception:
-            # Do not reflect parser exception strings or input into response/logs.
+        except Exception:  # noqa: BLE001 - never expose scanner errors or request data at the HTTP boundary.
             return JSONResponse({"error": "internal_scan_error", "verdict": "ERROR"}, 500)
         finally:
             if isinstance(payload, dict):

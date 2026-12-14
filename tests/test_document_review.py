@@ -8,7 +8,6 @@ import document_review as review_module
 from security_core import SecurityPipeline
 from shared import DEFAULT_POLICY
 
-
 BEFORE = "접근 권한 보고서는 승인 절차와 계정 관리의 관계를 설명합니다."
 ODD = "이번 여름에는 바닷가에서 수영하며 휴가를 보낼 예정입니다."
 AFTER = "접근 권한 보고서는 승인 절차의 변경 이력과 계정 관리 정책을 기록합니다."
@@ -211,3 +210,17 @@ def test_pdf_security_hold_cannot_become_uploaded_review_text(reviewer, monkeypa
     assert result["error"] == "FILE_SECURITY_HOLD"
     assert result["text"] is None
     assert result["scan_result"]["verdict"] == "BLOCK"
+
+
+@pytest.mark.parametrize(
+    "choices, expected",
+    [
+        ([], []),
+        ([(2, 8, "keep"), (1, 2, "remove")], [(1, 2, "")]),
+        ([(5, 7, "remove"), (1, 5, "remove"), (2, 3, "remove")], [(1, 7, "")]),
+        ([(1, 10, "keep"), (2, 4, "keep"), (8, 12, "remove")], None),
+        ([(7, 9, "keep"), (4, 6, "remove"), (2, 8, "remove")], None),
+    ],
+)
+def test_exclusions_respect_nested_and_adjacent_intervals(reviewer, choices, expected):
+    assert reviewer._merge_exclusions(choices) == expected
