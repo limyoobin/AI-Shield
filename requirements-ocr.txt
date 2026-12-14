@@ -1,0 +1,4 @@
+# Optional only. Models must be staged separately. Not validated in this run.
+easyocr==1.7.2
+torch==2.7.0
+torchvision==0.22.0

@@ -1,0 +1,44 @@
+# Local environments and secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*.p12
+*.pfx
+
+# User policy, download state, session tokens and audit data
+config/*
+!config/policy.example.json
+data/
+*.sqlite*
+*.db
+downloads/
+uploads/
+
+# Local weights and generated fixtures
+models/
+samples/
+reports/
+evaluations/
+tmp/
+*.tmp
+*.log
+*.lock
+
+# Runtime and development artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.cache/
+node_modules/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

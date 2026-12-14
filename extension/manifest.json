@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "AI Shield Local Prototype",
+  "version": "1.1.0",
+  "description": "AI Shield에서 방문 주소, 붙여넣기와 파일을 이 기기에서 검사합니다.",
+  "permissions": ["storage", "scripting"],
+  "optional_permissions": ["notifications"],
+  "host_permissions": ["http://127.0.0.1:8000/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {"service_worker": "background.js"},
+  "options_page": "options.html",
+  "content_scripts": [{"matches": ["http://127.0.0.1:8000/demo*"], "js": ["content.js"], "css": ["styles.css"], "run_at": "document_start", "all_frames": false}],
+  "action": {"default_title": "AI Shield 설정", "default_icon": "shield.png"}
+}

@@ -1,0 +1,42 @@
+{
+  "version": "policy-1",
+  "mode": "Standalone Local Mode",
+  "department": "연구개발",
+  "allowed_domains": [
+    "naver.com",
+    "github.com",
+    "example.com"
+  ],
+  "allow_subdomains": true,
+  "departments": {
+    "연구개발": [
+      "github.com",
+      "example.com"
+    ],
+    "인사": [
+      "example.com"
+    ],
+    "일반": [
+      "naver.com",
+      "github.com",
+      "example.com"
+    ]
+  },
+  "dlp": {
+    "api_key": true,
+    "email": true,
+    "phone": true,
+    "password": true,
+    "rrn": true,
+    "entropy_threshold": 3.0
+  },
+  "ocr_enabled": false,
+  "ocr_required": false,
+  "allowed_extension_origins": [],
+  "risk_weights": {
+    "LOW": 10,
+    "MEDIUM": 30,
+    "HIGH": 65,
+    "CRITICAL": 90
+  }
+}

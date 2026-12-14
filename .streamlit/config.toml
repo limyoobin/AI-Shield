@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+[server]
+address = "127.0.0.1"
+maxUploadSize = 5
+enableXsrfProtection = true
+enableStaticServing = true
+[theme]
+base = "light"
+primaryColor = "#174b38"
+backgroundColor = "#f5f6f2"
+secondaryBackgroundColor = "#f0f3ed"
+textColor = "#20332c"
+font = "sans serif"
