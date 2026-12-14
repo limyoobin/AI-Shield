@@ -10,8 +10,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     os.environ["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     from streamlit.web import cli
-    from download_watch_settings import download_control
-    from web_protection import firefox_control
+    from ai_shield.watch.download_watch_settings import download_control
+    from ai_shield.ui.web_protection import firefox_control
 
     download_control.restore()
     firefox_control.restore()

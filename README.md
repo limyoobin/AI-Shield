@@ -87,12 +87,14 @@ python -m venv .venv
 
 ## 코드는 어떻게 구성했나요?
 
+[ai_shield](ai_shield)에 구현을, [tests](tests)에 기능별 테스트를 모았습니다. 예를 들어 문장 선택을 처리하는 [documents](ai_shield/documents)의 동작은 [tests/documents](tests/documents)에서 확인할 수 있습니다. [화면](ai_shield/ui), [파일 판독](ai_shield/files), [다운로드 감시](ai_shield/watch), [웹 보호](ai_shield/web), [검사 결과 대화](ai_shield/chat)는 각각 독립된 폴더에 있습니다.
+
 | 단계 | 설계와 구현 |
 | --- | --- |
-| 입력을 받습니다 | [Streamlit 대시보드](dashboard.py)와 [FastAPI](api_server.py)가 진입점입니다. [API 입력 검증](scan_payloads.py)에서는 필드와 크기를 확인하고 오류에 원문을 담지 않습니다. |
-| 근거를 모읍니다 | [검사 엔진](security_core.py)이 [민감정보 관련 지시](privacy_directives.py), [문장 흐름](document_context.py), [이미지와 PDF 판독](visual_scan.py) 결과를 모읍니다. |
-| 검토본을 만듭니다 | [문서 검토](document_review.py)에서 원문 위치를 기준으로 선택을 합치고, 충돌을 확인한 뒤 내보낼 텍스트를 다시 검사합니다. |
-| 결과를 설명합니다 | [파일 보고서](file_report.py)는 파일 구조와 화면 판독 과정을 나누고 검사한 부분과 미검사 범위를 표시합니다. |
+| 입력을 받습니다 | [Streamlit 대시보드](dashboard.py)와 [FastAPI](ai_shield/api/api_server.py)가 진입점입니다. [API 입력 검증](ai_shield/api/scan_payloads.py)에서는 필드와 크기를 확인하고 오류에 원문을 담지 않습니다. |
+| 근거를 모읍니다 | [검사 엔진](ai_shield/core/security_core.py)이 [민감정보 관련 지시](ai_shield/core/privacy_directives.py), [문장 흐름](ai_shield/documents/document_context.py), [이미지와 PDF 판독](ai_shield/files/visual_scan.py) 결과를 모읍니다. |
+| 검토본을 만듭니다 | [문서 검토](ai_shield/documents/document_review.py)에서 원문 위치를 기준으로 선택을 합치고, 충돌을 확인한 뒤 내보낼 텍스트를 다시 검사합니다. |
+| 결과를 설명합니다 | [파일 보고서](ai_shield/files/file_report.py)는 파일 구조와 화면 판독 과정을 나누고 검사한 부분과 미검사 범위를 표시합니다. |
 
 ## 검증 결과와 남은 과제
 

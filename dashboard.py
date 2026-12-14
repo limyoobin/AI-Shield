@@ -5,9 +5,9 @@ import re
 import runpy
 os.environ.setdefault("STREAMLIT_BROWSER_GATHER_USAGE_STATS", "false")
 import streamlit as st
-from shared import BASE_DIR, load_policy
-from document_ui import CSS, BRAND_MARKUP, shell_css, theme_css
-from dashboard_state import retain_expert_inputs
+from ai_shield.shared import load_policy
+from ai_shield.ui.document_ui import CSS, BRAND_MARKUP, shell_css, theme_css
+from ai_shield.ui.dashboard_state import retain_expert_inputs
 
 if "app_surface" not in st.session_state:
     view = st.query_params.get("view")
@@ -42,7 +42,7 @@ for key in ("doc_input_mode", "doc_text"):
 
 def change_surface():
     if st.session_state.app_surface == "문서 검사" and st.session_state._surface_choice == "AI 대화":
-        from conversation_report import open_visible_report
+        from ai_shield.chat.conversation_report import open_visible_report
         open_visible_report()
     st.session_state.app_surface = st.session_state._surface_choice
 
@@ -85,12 +85,12 @@ if route != params:
 
 if st.session_state.app_surface == "문서 검사":
     st.markdown(CSS, unsafe_allow_html=True)
-    from document_app import render_document_app
+    from ai_shield.ui.document_app import render_document_app
     render_document_app(load_policy())
 elif st.session_state.app_surface == "AI 대화":
-    from conversation_ui import render_conversation
+    from ai_shield.ui.conversation_ui import render_conversation
     render_conversation()
 else:
-    runpy.run_path(str(BASE_DIR / "advanced_dashboard.py"), run_name="__main__")
+    runpy.run_module("ai_shield.ui.expert.advanced_dashboard", run_name="__main__")
 
 st.markdown(theme_css(st.session_state.ui_theme, colorblind=st.session_state.colorblind_mode), unsafe_allow_html=True)

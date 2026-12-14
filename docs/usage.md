@@ -28,12 +28,12 @@ python run_dashboard.py
 | PDF | 최대 8쪽을 대상으로 글자와 화면을 검사합니다. 암호화되었거나 한도를 넘으면 미검사 범위를 확인하세요. |
 | PNG, JPEG, WebP | 단일 프레임, 최대 400만 화소입니다. 로컬 글자 판독과 QR 검사를 수행합니다. |
 
-업로드 한도는 **5 MiB**입니다. 지원 확장자라도 실제 구조나 내장 콘텐츠에 따라 검사를 완료하지 못할 수 있습니다. OCR 상태는 `python ocr_adapter.py`로 확인할 수 있습니다.
+업로드 한도는 **5 MiB**입니다. 지원 확장자라도 실제 구조나 내장 콘텐츠에 따라 검사를 완료하지 못할 수 있습니다. OCR 상태는 `python -m ai_shield.files.ocr_adapter`로 확인할 수 있습니다.
 
 ### 합성 파일로 동작 확인하기
 
 ```bash
-python sample_generator.py
+python -m ai_shield.tools.sample_generator
 ```
 
 [전문 도구](http://127.0.0.1:8501/?view=advanced)에서 **파일 검사**를 열고 합성 샘플을 고릅니다. 파일 끝에 추가 데이터가 있는 예제에서는 발견 위치와 정제 가능 여부를 볼 수 있습니다. 샘플은 실습용 폴더에만 보관하세요.

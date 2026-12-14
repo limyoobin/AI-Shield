@@ -5,23 +5,31 @@ Baseline files are never silently overwritten. Reports intentionally retain no
 input text; the versioned corpus is an explicit, synthetic test artifact.
 """
 from __future__ import annotations
+
 import argparse
 import base64
 import copy
 import csv
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import sys
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE))
-from document_context import analyze_document_context
-from security_core import SecurityPipeline
-from shared import DEFAULT_POLICY, RULESET_VERSION
+from ai_shield.core.security_core import SecurityPipeline
+from ai_shield.documents.document_context import analyze_document_context
+from ai_shield.shared import DEFAULT_POLICY, RULESET_VERSION
 
+ENGINE_SOURCES = {
+    "content_security.py": "ai_shield/core/content_security.py",
+    "privacy_directives.py": "ai_shield/core/privacy_directives.py",
+    "security_directives.py": "ai_shield/core/security_directives.py",
+    "document_context.py": "ai_shield/documents/document_context.py",
+    "security_core.py": "ai_shield/core/security_core.py",
+}
 CORPUS_PATH = Path(__file__).with_name("security_scenario_corpus.json")
 BASELINE_PATH = BASE / "reports" / "security-scenario-baseline.json"
 REPORT_PATH = BASE / "reports" / "security-scenario-evaluation.json"
@@ -73,8 +81,8 @@ def evaluate(split=None):
             "source_preserved": result["sanitized_text"] == source if not case.get("html") else None})
     return {"evaluated_at":datetime.now(timezone.utc).isoformat(), "ruleset_version":RULESET_VERSION,
             "corpus_version":corpus["version"], "corpus_sha256":hashlib.sha256(corpus_bytes).hexdigest(),
-            "engine_sources":{name:hashlib.sha256((BASE / name).read_bytes()).hexdigest()
-                              for name in ("content_security.py", "privacy_directives.py", "security_directives.py", "document_context.py", "security_core.py") if (BASE / name).exists()},
+            "engine_sources":{name:hashlib.sha256((BASE / source).read_bytes()).hexdigest()
+                              for name, source in ENGINE_SOURCES.items()},
             "method":{"execution":"in-memory synthetic text inspection only; no tools, shell commands, malware, or destinations executed",
                       "baseline":"recorded before security directive implementation", "holdout":"predeclared separate authored cases; not an independently blinded benchmark",
                       "comparison_basis":"source SHA256 and absence/presence of security_directives.py; the shared release label may already have changed before baseline",
